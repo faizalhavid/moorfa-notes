@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
-import type { Note, Tag, Template, ViewType, SavedFilter } from './types';
+import type { Note, Tag, Template, ViewType, SavedFilter, UserSettings } from './types';
 import { INITIAL_NOTES, INITIAL_TAGS, INITIAL_TEMPLATES } from '../data/initialData';
+import { createKeyboardRegistry, useKeyboardShortcuts } from '../lib/keyboardShortcuts';
 
 interface AppContextType {
   // State
@@ -15,11 +16,13 @@ interface AppContextType {
   showCommandPalette: boolean;
   showQuickCapture: boolean;
   showTagManager: boolean;
+  showSettingsModal: boolean;
   sidebarCollapsed: boolean;
   noteListCollapsed: boolean;
   isSaving: boolean;
   lastSaved: Date | null;
   savedFilters: SavedFilter[];
+  settings: UserSettings;
 
   // Derived
   activeNote: Note | null;
@@ -33,6 +36,7 @@ interface AppContextType {
   setShowCommandPalette: (show: boolean) => void;
   setShowQuickCapture: (show: boolean) => void;
   setShowTagManager: (show: boolean) => void;
+  setShowSettingsModal: (show: boolean) => void;
   setSidebarCollapsed: (v: boolean) => void;
   setNoteListCollapsed: (v: boolean) => void;
 
@@ -54,6 +58,8 @@ interface AppContextType {
   removeSavedFilter: (id: string) => void;
 
   triggerAutoSave: (noteId: string, content: string) => void;
+  setAutoSaveDelay: (delay: number) => void;
+  setTheme: (theme: 'dark' | 'light') => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -83,12 +89,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showQuickCapture, setShowQuickCapture] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [noteListCollapsed, setNoteListCollapsed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>(() =>
     loadFromStorage('mn_filters', [])
+  );
+  const [settings, setSettingsState] = useState<UserSettings>(() =>
+    loadFromStorage('mn_settings', { autoSaveDelay: 3000, theme: 'dark' })
   );
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,26 +112,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveToStorage('mn_tags', tags);
   }, [tags]);
 
-  // Global keyboard shortcuts
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === 'k') {
-        e.preventDefault();
-        setShowCommandPalette(true);
-      }
-      if (mod && e.shiftKey && e.key === 'N') {
-        e.preventDefault();
-        setShowQuickCapture(true);
-      }
-      if (e.key === 'Escape') {
-        setShowCommandPalette(false);
-        setShowQuickCapture(false);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
+    saveToStorage('mn_settings', settings);
+    // Apply theme to document
+    document.documentElement.setAttribute('data-theme', settings.theme);
+  }, [settings]);
+
+  // Initialize keyboard shortcuts
+  const keyboardRegistry = useMemo(() => createKeyboardRegistry({
+    openCommandPalette: () => setShowCommandPalette(true),
+    openQuickCapture: () => setShowQuickCapture(true),
+    closeModals: () => {
+      setShowCommandPalette(false);
+      setShowQuickCapture(false);
+    },
+  }), []);
+
+  useKeyboardShortcuts(keyboardRegistry);
 
   const activeNote = notes.find((n) => n.id === activeNoteId) ?? null;
 
@@ -182,9 +189,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setIsSaving(false);
           setLastSaved(new Date());
         }, 600);
-      }, 3000);
+      }, settings.autoSaveDelay);
     },
-    []
+    [settings.autoSaveDelay]
   );
 
   const createNote = useCallback(
@@ -340,6 +347,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const setAutoSaveDelay = useCallback((delay: number) => {
+    setSettingsState((prev) => ({
+      ...prev,
+      autoSaveDelay: Math.max(1000, Math.min(10000, delay)),
+    }));
+  }, []);
+
+  const setTheme = useCallback((theme: 'dark' | 'light') => {
+    setSettingsState((prev) => ({
+      ...prev,
+      theme,
+    }));
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -353,11 +374,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showCommandPalette,
         showQuickCapture,
         showTagManager,
+        showSettingsModal,
         sidebarCollapsed,
         noteListCollapsed,
         isSaving,
         lastSaved,
         savedFilters,
+        settings,
         activeNote,
         filteredNotes,
         setActiveNote,
@@ -367,6 +390,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setShowCommandPalette,
         setShowQuickCapture,
         setShowTagManager,
+        setShowSettingsModal,
         setSidebarCollapsed,
         setNoteListCollapsed,
         createNote,
@@ -384,6 +408,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addSavedFilter,
         removeSavedFilter,
         triggerAutoSave,
+        setAutoSaveDelay,
+        setTheme,
       }}
     >
       {children}

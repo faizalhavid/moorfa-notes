@@ -8,6 +8,7 @@ import { CommandPalette } from '../components/search/CommandPalette';
 import { QuickCapture } from '../components/modals/QuickCapture';
 import { TagManager } from '../components/modals/TagManager';
 import { TemplateModal } from '../components/modals/TemplateModal';
+import { SettingsModal } from '../components/modals/SettingsModal';
 import { JournalPage } from './JournalPage';
 import { PortfolioPage } from './PortfolioPage';
 import { TrashPage } from './TrashPage';
@@ -125,6 +126,7 @@ export function NotesPage() {
       {/* Global overlays */}
       <CommandPalette />
       <QuickCapture />
+      <SettingsModal />
 
       {showTagManager && (
         <TagManager onClose={() => setShowTagManager(false)} />

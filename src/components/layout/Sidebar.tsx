@@ -15,7 +15,7 @@ interface SidebarProps {
 export function Sidebar({ onNewNote, onShowTagManager }: SidebarProps) {
   const {
     view, setView, tagFilter, setTagFilter, tags, notes,
-    sidebarCollapsed, setSidebarCollapsed, setActiveNote,
+    sidebarCollapsed, setSidebarCollapsed, setActiveNote, setShowSettingsModal,
   } = useApp();
   const [tagTreeOpen, setTagTreeOpen] = useState(true);
   const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set(['tag_001', 'tag_003']));
@@ -269,9 +269,17 @@ export function Sidebar({ onNewNote, onShowTagManager }: SidebarProps) {
 
       {/* Tag Tree */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-2">
-        <button
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => setTagTreeOpen((v) => !v)}
-          className="flex items-center gap-1.5 w-full px-2 py-1.5 text-left mb-1"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setTagTreeOpen((v) => !v);
+            }
+          }}
+          className="group flex items-center gap-1.5 w-full px-2 py-1.5 text-left mb-1"
         >
           {tagTreeOpen ? (
             <ChevronDown size={11} style={{ color: '#4A4A55' }} />
@@ -295,7 +303,7 @@ export function Sidebar({ onNewNote, onShowTagManager }: SidebarProps) {
           >
             <Settings size={11} />
           </button>
-        </button>
+        </div>
 
         <AnimatePresence>
           {tagTreeOpen && (
@@ -343,6 +351,26 @@ export function Sidebar({ onNewNote, onShowTagManager }: SidebarProps) {
         >
           <Tag size={12} />
           Tags
+        </button>
+        <div className="flex-1" />
+        <button
+          onClick={() => setShowSettingsModal(true)}
+          className="flex items-center gap-1.5 px-2 py-1.5 rounded text-xs transition-colors"
+          style={{
+            color: '#4A4A55',
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+          }}
+          onMouseEnter={(e) => {
+            (e.currentTarget as HTMLElement).style.color = '#8B8B99';
+            (e.currentTarget as HTMLElement).style.background = '#1F1F24';
+          }}
+          onMouseLeave={(e) => {
+            (e.currentTarget as HTMLElement).style.color = '#4A4A55';
+            (e.currentTarget as HTMLElement).style.background = 'transparent';
+          }}
+          title="Settings"
+        >
+          <Settings size={12} />
         </button>
       </div>
     </div>

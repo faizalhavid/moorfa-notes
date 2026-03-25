@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Check, RefreshCw, ChevronLeft, Sparkles, Copy, Tag } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { MarkdownRenderer } from '../editor/MarkdownRenderer';
 import { useApp } from '../../store/AppContext';
+import { enhanceNote, suggestTags } from '../../lib/aiService';
+import { toAiFriendlyMarkdown } from '../editor/authoring';
 
 interface AIEnhancePanelProps {
   noteId: string;
@@ -12,16 +14,7 @@ interface AIEnhancePanelProps {
 }
 
 export function AIEnhancePanel({ noteId, originalContent, onClose }: AIEnhancePanelProps) {
-  const supabaseConfig = useMemo(() => {
-    const url = import.meta.env.PUBLIC_SUPABASE_URL || 'https://tvleoswrknpwpteocgfj.supabase.co';
-    const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || '';
-    return { url, key };
-  }, []);
-
-  const BASE = `${supabaseConfig.url}/functions/v1/make-server-4745f01b`;
-  const HEADERS = { 'Content-Type': 'application/json', Authorization: `Bearer ${supabaseConfig.key}` };
-  const { acceptEnhancement, activeNote } = useApp();
-  const [enhanced, setEnhanced] = useState<string | null>(null);
+  const { acceptEnhancement, activeNote, tags } = useApp();
   const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,40 +26,20 @@ export function AIEnhancePanel({ noteId, originalContent, onClose }: AIEnhancePa
     setError(null);
     setSuggestedTags([]);
     try {
-      // Call enhance and tag-suggest in parallel
-      const [enhanceRes, tagRes] = await Promise.allSettled([
-        fetch(`${BASE}/ai/enhance`, {
-          method: 'POST',
-          headers: HEADERS,
-          body: JSON.stringify({ content: originalContent }),
-        }),
-        fetch(`${BASE}/ai/suggest-tags`, {
-          method: 'POST',
-          headers: HEADERS,
-          body: JSON.stringify({
-            content: originalContent,
-            title: activeNote?.title,
-            existingTags: activeNote?.tags ?? [],
-          }),
-        }),
-      ]);
+      const aiInput = toAiFriendlyMarkdown(originalContent);
+      const enhancedContent = await enhanceNote(aiInput);
+      const tagSuggestions = await suggestTags(
+        aiInput,
+        (activeNote?.tags ?? [])
+          .map((tagId) => tags.find((tag) => tag.id === tagId)?.name)
+          .filter((tagName): tagName is string => Boolean(tagName))
+      );
 
-      if (enhanceRes.status === 'rejected') throw new Error('Network error calling enhance API');
-      const res = enhanceRes.value;
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `Server error ${res.status}`);
-      }
-      const data = await res.json();
-      setEditedEnhanced(data.enhanced);
-
-      // Tag suggestions (non-critical, fail silently)
-      if (tagRes.status === 'fulfilled' && tagRes.value.ok) {
-        const tagData = await tagRes.value.json().catch(() => ({}));
-        setSuggestedTags(tagData.suggestedTags || []);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to enhance content');
+      setEditedEnhanced(enhancedContent);
+      setSuggestedTags(tagSuggestions);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to enhance content';
+      setError(message);
       console.error('AI enhance error:', err);
     } finally {
       setLoading(false);
@@ -110,7 +83,7 @@ export function AIEnhancePanel({ noteId, originalContent, onClose }: AIEnhancePa
               className="text-xs px-2 py-0.5 rounded"
               style={{ background: '#2A2A2F', color: '#E8A949', fontFamily: "'JetBrains Mono', monospace" }}
             >
-              Gemini 2.0
+              AI Service
             </span>
           </div>
           <div className="flex-1" />
@@ -155,7 +128,7 @@ export function AIEnhancePanel({ noteId, originalContent, onClose }: AIEnhancePa
                     ))}
                   </div>
                   <p className="text-xs" style={{ color: '#8B8B99', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                    Gemini is thinking...
+                    AI is generating...
                   </p>
                 </div>
               )}

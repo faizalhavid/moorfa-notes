@@ -48,3 +48,8 @@ export interface SavedFilter {
   name: string;
   query: string;
 }
+
+export interface UserSettings {
+  autoSaveDelay: number; // milliseconds
+  theme: 'dark' | 'light';
+}

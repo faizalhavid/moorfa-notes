@@ -1,37 +1,41 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  MoreVertical, Trash2, Clock, Copy, ExternalLink, X, Link,
-  ChevronDown, Sparkles,
+  MoreVertical, Trash2, Clock, Copy, ExternalLink, Link,
+  Sparkles,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'motion/react';
 import { Toolbar } from './Toolbar';
-import { MarkdownRenderer } from './MarkdownRenderer';
+import { WYSIWYGEditor } from './WYSIWYGEditor';
 import { TagInput } from '../tags/TagInput';
 import { AIEnhancePanel } from '../ai/AIEnhancePanel';
 import { VersionHistory } from '../modals/VersionHistory';
 import { useApp } from '../../store/AppContext';
+import { htmlToMarkdown } from '../../lib/markdownToHtml';
 
 export function NoteEditor() {
   const {
-    activeNote, updateNote, deleteNote, duplicateNote, getTagsByIds, isSaving,
+    activeNote, updateNote, deleteNote, duplicateNote, isSaving,
     lastSaved, triggerAutoSave, notes, setActiveNote,
   } = useApp();
 
-  const [mode, setMode] = useState<'write' | 'preview' | 'split'>('split');
   const [showAI, setShowAI] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [viewingHiFi, setViewingHiFi] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
   const [localContent, setLocalContent] = useState('');
   const [localTitle, setLocalTitle] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [editor, setEditor] = useState<any>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (activeNote) {
+      console.log('[NoteEditor] Loading note:', {
+        id: activeNote.id,
+        title: activeNote.title,
+        contentLength: activeNote.content.length,
+        contentPreview: activeNote.content.slice(0, 100),
+      });
       setLocalContent(activeNote.content);
       setLocalTitle(activeNote.title);
       setViewingHiFi(false);
@@ -39,16 +43,22 @@ export function NoteEditor() {
     }
   }, [activeNote?.id]);
 
-  const handleContentChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const val = e.target.value;
-      setLocalContent(val);
+  const handleContentChange = (htmlContent: string) => {
+    // Editor outputs HTML, convert back to markdown for storage
+    if (!htmlContent || htmlContent === '<p></p>') {
+      setLocalContent('');
       if (activeNote) {
-        triggerAutoSave(activeNote.id, val);
+        triggerAutoSave(activeNote.id, '');
       }
-    },
-    [activeNote, triggerAutoSave]
-  );
+      return;
+    }
+
+    const markdownContent = htmlToMarkdown(htmlContent);
+    setLocalContent(markdownContent);
+    if (activeNote) {
+      triggerAutoSave(activeNote.id, markdownContent);
+    }
+  };
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -72,53 +82,13 @@ export function NoteEditor() {
     setShowAI(true);
   };
 
-  // Keyboard shortcuts in editor
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key === 'b') {
-      e.preventDefault();
-      const ta = textareaRef.current;
-      if (!ta) return;
-      const s = ta.selectionStart; const en = ta.selectionEnd;
-      const sel = ta.value.substring(s, en) || 'bold';
-      const before = ta.value.substring(0, s);
-      const after = ta.value.substring(en);
-      ta.value = `${before}**${sel}**${after}`;
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      ta.selectionStart = s + 2;
-      ta.selectionEnd = s + 2 + sel.length;
-    }
-    if (mod && e.key === 'i') {
-      e.preventDefault();
-      const ta = textareaRef.current;
-      if (!ta) return;
-      const s = ta.selectionStart; const en = ta.selectionEnd;
-      const sel = ta.value.substring(s, en) || 'italic';
-      ta.value = `${ta.value.substring(0, s)}*${sel}*${ta.value.substring(en)}`;
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      ta.selectionStart = s + 1;
-      ta.selectionEnd = s + 1 + sel.length;
-    }
-    // Tab indentation
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const ta = textareaRef.current;
-      if (!ta) return;
-      const s = ta.selectionStart;
-      ta.value = `${ta.value.substring(0, s)}  ${ta.value.substring(s)}`;
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      ta.selectionStart = ta.selectionEnd = s + 2;
-    }
-  };
-
-  // Backlinks
   const backlinkedNotes = activeNote
     ? notes.filter(
-        (n) =>
-          !n.isDeleted &&
-          n.id !== activeNote.id &&
-          n.content.includes(`[[${activeNote.title}]]`)
-      )
+      (n) =>
+        !n.isDeleted &&
+        n.id !== activeNote.id &&
+        n.content.includes(`[[${activeNote.title}]]`)
+    )
     : [];
 
   if (!activeNote) {
@@ -180,10 +150,6 @@ export function NoteEditor() {
     );
   }
 
-  const displayContent = viewingHiFi && activeNote.contentHiFi
-    ? activeNote.contentHiFi
-    : localContent;
-
   return (
     <div
       className="flex-1 flex flex-col overflow-hidden relative"
@@ -191,7 +157,7 @@ export function NoteEditor() {
     >
       {/* Note Header */}
       <div
-        className="flex items-center gap-3 px-5 py-2.5 border-b flex-shrink-0"
+        className="flex items-center gap-3 px-5 py-2.5 border-b shrink-0"
         style={{ borderColor: '#2A2A2F' }}
       >
         {/* Title */}
@@ -210,7 +176,7 @@ export function NoteEditor() {
         />
 
         {/* Save indicator */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {isSaving && (
             <span
               className="text-xs"
@@ -232,7 +198,7 @@ export function NoteEditor() {
         {/* HiFi toggle */}
         {activeNote.contentHiFi && (
           <div
-            className="flex items-center rounded overflow-hidden flex-shrink-0"
+            className="flex items-center rounded overflow-hidden shrink-0"
             style={{ border: '1px solid #2A2A2F', background: '#1F1F24' }}
           >
             <button
@@ -337,122 +303,67 @@ export function NoteEditor() {
       </div>
 
       {/* Toolbar */}
-      <Toolbar
-        textareaRef={textareaRef}
-        mode={mode}
-        onModeChange={setMode}
-        onAIEnhance={handleAIEnhance}
-        aiLoading={aiLoading}
-      />
+      <Toolbar editor={editor} onAIEnhance={handleAIEnhance} />
 
-      {/* Editor / Preview area */}
-      <div className="flex-1 overflow-hidden flex">
-        {/* Write mode */}
-        {(mode === 'write' || mode === 'split') && !viewingHiFi && (
-          <div
-            className={`flex flex-col overflow-hidden ${mode === 'split' ? 'flex-1 border-r' : 'flex-1'}`}
-            style={{ borderColor: '#2A2A2F' }}
-          >
-            {mode === 'split' && (
-              <div
-                className="px-4 py-1 text-xs uppercase tracking-widest border-b flex-shrink-0"
-                style={{
-                  color: '#4A4A55',
-                  borderColor: '#2A2A2F',
-                  background: '#0C0C0F',
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
-                }}
-              >
-                Write
-              </div>
-            )}
-            <textarea
-              ref={textareaRef}
-              value={localContent}
-              onChange={handleContentChange}
-              onKeyDown={handleKeyDown}
-              className="flex-1 w-full p-5 bg-transparent outline-none resize-none custom-scrollbar"
+      {/* WYSIWYG Editor - Unified View */}
+      <div className="flex-1 overflow-hidden flex flex-col">
+        {!viewingHiFi ? (
+          <WYSIWYGEditor
+            content={localContent}
+            onChange={handleContentChange}
+            placeholder="Start typing... Format text directly as you write."
+            onEditorReady={setEditor}
+          />
+        ) : (
+          <div className="flex-1 overflow-y-auto p-5 custom-scrollbar bg-transparent">
+            <div
               style={{
                 color: '#C8C4BF',
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 13,
-                lineHeight: 1.8,
-                caretColor: '#E8A949',
+                fontFamily: "'Playfair Display', serif",
               }}
-              placeholder="Start writing... (Markdown supported)"
+              dangerouslySetInnerHTML={{
+                __html: activeNote.contentHiFi || localContent,
+              }}
             />
           </div>
         )}
 
-        {/* Preview mode */}
-        {(mode === 'preview' || mode === 'split') && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {mode === 'split' && !viewingHiFi && (
-              <div
-                className="px-4 py-1 text-xs uppercase tracking-widest border-b flex-shrink-0"
-                style={{
-                  color: '#4A4A55',
-                  borderColor: '#2A2A2F',
-                  background: '#0C0C0F',
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
-                }}
-              >
-                Preview
-              </div>
-            )}
-            {viewingHiFi && mode === 'split' && (
-              <div
-                className="px-4 py-1 text-xs border-b flex-shrink-0 flex items-center gap-1.5"
-                style={{
-                  color: '#E8A949',
-                  borderColor: '#2A2A2F',
-                  background: '#0C0C0F',
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
-                }}
-              >
-                <Sparkles size={11} />
-                AI Enhanced View
-              </div>
-            )}
-            <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
-              <MarkdownRenderer content={displayContent} />
-              {backlinkedNotes.length > 0 && (
-                <div className="mt-8 pt-6 border-t" style={{ borderColor: '#2A2A2F' }}>
-                  <h4
-                    className="text-xs uppercase tracking-widest mb-3"
-                    style={{ color: '#4A4A55', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                  >
-                    Backlinks — {backlinkedNotes.length} note{backlinkedNotes.length !== 1 ? 's' : ''}
-                  </h4>
-                  <div className="space-y-2">
-                    {backlinkedNotes.map((n) => (
-                      <button
-                        key={n.id}
-                        onClick={() => setActiveNote(n.id)}
-                        className="flex items-center gap-2 text-xs px-3 py-2 rounded w-full text-left transition-colors"
-                        style={{
-                          background: '#1F1F24',
-                          color: '#E8A949',
-                          fontFamily: "'Plus Jakarta Sans', sans-serif",
-                        }}
-                        onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = '#2A2A2F')}
-                        onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = '#1F1F24')}
-                      >
-                        <Link size={11} />
-                        {n.title}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+        {/* Backlinks section */}
+        {backlinkedNotes.length > 0 && (
+          <div
+            className="px-5 py-4 border-t"
+            style={{
+              borderColor: '#2A2A2F',
+              background: '#0C0C0F',
+              maxHeight: 200,
+              overflow: 'auto',
+            }}
+          >
+            <h4
+              className="text-xs uppercase tracking-widest mb-3"
+              style={{ color: '#4A4A55', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+            >
+              Backlinks — {backlinkedNotes.length} note{backlinkedNotes.length !== 1 ? 's' : ''}
+            </h4>
+            <div className="space-y-2">
+              {backlinkedNotes.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setActiveNote(n.id)}
+                  className="flex items-center gap-2 text-xs px-3 py-2 rounded w-full text-left transition-colors"
+                  style={{
+                    background: '#1F1F24',
+                    color: '#E8A949',
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  }}
+                  onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = '#2A2A2F')}
+                  onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = '#1F1F24')}
+                >
+                  <Link size={11} />
+                  {n.title}
+                </button>
+              ))}
             </div>
-          </div>
-        )}
-
-        {/* Full preview when in HiFi view and split mode */}
-        {viewingHiFi && mode === 'write' && (
-          <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
-            <MarkdownRenderer content={displayContent} />
           </div>
         )}
       </div>

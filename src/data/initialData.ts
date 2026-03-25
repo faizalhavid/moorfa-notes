@@ -225,9 +225,14 @@ Grateful for the team's energy and the quiet mornings with good coffee.`,
     title: 'Moorfa-Notes: AI Architecture',
     content: `## Gemini Integration Plan
 
-### Endpoints
-- \`POST /ai/enhance\` — Paraphrase rough notes into high-fidelity content
-- \`POST /ai/suggest-tags\` — Suggest relevant tags based on content
+### Client AI Service
+- \`enhanceNote(content)\` from \`src/lib/aiService.ts\` — Rewrite low-fi notes into high-fidelity markdown
+- \`suggestTags(content, existingTags)\` from \`src/lib/aiService.ts\` — Suggest 3-5 relevant tags
+
+### Model Setup
+- \`src/lib/gemini.ts\` initializes \`GoogleGenerativeAI\` using \`PUBLIC_GEMINI_API_KEY\`
+- Default model: \`gemini-1.5-flash\`
+- UI integration lives in \`src/components/ai/AIEnhancePanel.tsx\`
 
 ### Prompt Engineering
 
@@ -308,7 +313,7 @@ The brand was received with strong positive feedback from the community, cited f
   {
     id: 'note_006',
     title: 'Research: Knowledge Graph Patterns',
-    content: `## Overview
+  content: `## Overview
 
 Knowledge graphs represent entities and their relationships. For a note-taking app, this means:
 - Notes are nodes
@@ -330,31 +335,31 @@ MOC (Maps of Content) as navigation hubs
 - Backlinks panel in note editor
 - Graph visualization view (future feature)
 - Tag hierarchy as knowledge taxonomy`,
-    contentHiFi: null,
-    tags: ['tag_007', 'tag_001'],
-    backlinks: [],
-    createdAt: '2025-02-18T15:00:00Z',
-    updatedAt: '2025-02-22T10:00:00Z',
-    isDeleted: false,
-    templateId: null,
-    moduleId: 'moorfa_core',
-    versions: [],
+  contentHiFi: null,
+  tags: ['tag_007', 'tag_001'],
+  backlinks: [],
+  createdAt: '2025-02-18T15:00:00Z',
+  updatedAt: '2025-02-22T10:00:00Z',
+  isDeleted: false,
+  templateId: null,
+  moduleId: 'moorfa_core',
+  versions: [],
   },
-  {
-    id: 'note_007',
+{
+  id: 'note_007',
     title: 'Deleted Draft: Old Feature Spec',
-    content: `## Old Feature Spec (Deprecated)
+      content: `## Old Feature Spec (Deprecated)
 
 This was an old approach we decided not to pursue.`,
-    contentHiFi: null,
-    tags: [],
-    backlinks: [],
-    createdAt: '2025-01-20T12:00:00Z',
-    updatedAt: '2025-01-25T09:00:00Z',
-    isDeleted: true,
-    templateId: null,
-    moduleId: 'moorfa_core',
-    versions: [],
+        contentHiFi: null,
+          tags: [],
+            backlinks: [],
+              createdAt: '2025-01-20T12:00:00Z',
+                updatedAt: '2025-01-25T09:00:00Z',
+                  isDeleted: true,
+                    templateId: null,
+                      moduleId: 'moorfa_core',
+                        versions: [],
   },
 ];
 

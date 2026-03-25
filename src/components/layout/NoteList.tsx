@@ -6,6 +6,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { motion } from 'motion/react';
 import { useApp } from '../../store/AppContext';
+import { extractPlainText } from '../../lib/markdownToHtml';
 
 interface NoteListProps {
   onNewNote: () => void;
@@ -19,7 +20,7 @@ export function NoteList({ onNewNote }: NoteListProps) {
     tags, getTagsByIds, noteListCollapsed, setNoteListCollapsed,
     deleteNote, duplicateNote, permanentlyDeleteNote, view, tagFilter,
   } = useApp();
-  const [sort, setSort] = useState<SortKey>('updatedAt'); p
+  const [sort, setSort] = useState<SortKey>('updatedAt');
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [contextMenu, setContextMenu] = useState<{ noteId: string; x: number; y: number } | null>(null);
 
@@ -188,7 +189,7 @@ export function NoteList({ onNewNote }: NoteListProps) {
           {sorted.map((note) => {
             const isActive = note.id === activeNoteId;
             const noteTags = getTagsByIds(note.tags.slice(0, 3));
-            const preview = note.content.replace(/[#*`>-]/g, '').trim().slice(0, 100);
+            const preview = extractPlainText(note.content, 100);
 
             return (
               <motion.div
