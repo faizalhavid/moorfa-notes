@@ -1,0 +1,18 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {App} from '../pages-react-src/App';
+import "../styles/global.css";
+---
+
+<Layout title="Moorfa Notes">
+  <App client:only="react" />
+</Layout>
+
+<style>
+  :global(html), :global(body), :global(#root) {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+</style>
